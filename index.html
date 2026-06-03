@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bài Kiểm Tra Trắc Nghiệm Đúng/Sai</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- MathJax for rendering Math formulas -->
+    <script>
+        MathJax = {
+            tex: {
+                inlineMath: [['$', '$'], ['\\(', '\\)']],
+                displayMath: [['$$', '$$'], ['\\[', '\\]']]
+            },
+            startup: {
+                pageReady: () => {
+                    return MathJax.startup.defaultPageReady();
+                }
+            }
+        };
+    </script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f3f4f6; }
+        .stmt-row { transition: all 0.2s; }
+        .stmt-row:hover { background-color: #f9fafb; }
+        
+        /* Custom radio buttons for standard appearance */
+        input[type="radio"] {
+            width: 1.25rem; height: 1.25rem;
+            cursor: pointer;
+        }
+        
+        /* Classes applied after submission */
+        .correct-bg { background-color: #d1fae5 !important; } /* Light green */
+        .incorrect-bg { background-color: #fee2e2 !important; } /* Light red */
+        
+        /* Sticky header */
+        .sticky-header {
+            position: sticky;
+            top: 0;
+            z-index: 50;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(5px);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+    </style>
+</head>
+<body class="text-gray-800 pb-20">
+
+    <!-- Header & Timer -->
+    <div class="sticky-header py-4 px-6 mb-8 flex justify-between items-center">
+        <div>
+            <h1 class="text-2xl font-bold text-blue-700">Kiểm tra Toán (Đúng/Sai)</h1>
+            <p class="text-sm text-gray-500">Thời gian làm bài: 90 phút</p>
+        </div>
+        <div class="flex items-center gap-4">
+            <div class="text-center px-4 py-2 bg-blue-100 rounded-lg border border-blue-200">
+                <p class="text-xs font-bold text-blue-600 uppercase">Thời gian còn lại</p>
+                <p id="timerDisplay" class="text-3xl font-mono font-bold text-blue-800">90:00</p>
+            </div>
+            <button id="btnSubmitTop" onclick="promptSubmit()" class="px-6 py-3 bg-red-600 hover:bg-red-700 text-white font-bold rounded-lg shadow-lg transition-colors">
+                KẾT THÚC
+            </button>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="max-w-4xl mx-auto px-4">
+        <!-- Result Summary (Hidden initially) -->
+        <div id="resultSummary" class="hidden mb-8 p-6 bg-white rounded-xl shadow-md text-center border-t-4 border-blue-600">
+            <h2 class="text-3xl font-bold mb-2">Kết Quả Bài Làm</h2>
+            <p class="text-gray-600 mb-4">Bạn đã hoàn thành bài thi.</p>
+            <div class="text-6xl font-bold text-blue-600 mb-2"><span id="finalScore">0</span> <span class="text-2xl text-gray-500">/ 10</span></div>
+            <p class="text-sm text-gray-500">Thang điểm: 1 ý = 0.1đ | 2 ý = 0.25đ | 3 ý = 0.5đ | 4 ý = 1.0đ</p>
+        </div>
+
+        <!-- Quiz Container -->
+        <div id="quizContainer" class="space-y-8">
+            <!-- Questions will be dynamically injected here -->
+        </div>
+
+        <!-- Footer Action -->
+        <div class="mt-10 flex justify-center" id="footerAction">
+            <button onclick="promptSubmit()" class="px-8 py-4 bg-red-600 hover:bg-red-700 text-white font-bold rounded-xl shadow-xl text-xl transition-colors">
+                NỘP BÀI & KẾT THÚC
+            </button>
+        </div>
+    </div>
+
+    <!-- Custom Modal for Confirmation -->
+    <div id="confirmModal" class="fixed inset-0 bg-black bg-opacity-50 z-[100] flex items-center justify-center hidden">
+        <div class="bg-white p-8 rounded-xl shadow-2xl max-w-md w-full mx-4">
+            <h3 class="text-xl font-bold mb-4 text-gray-900">Xác nhận nộp bài</h3>
+            <p id="modalMsg" class="mb-8 text-gray-600">Bạn có chắc chắn muốn nộp bài và kết thúc không?</p>
+            <div class="flex justify-end gap-4">
+                <button onclick="closeModal()" class="px-6 py-2 bg-gray-200 hover:bg-gray-300 text-gray-800 font-semibold rounded-lg">Hủy</button>
+                <button onclick="submitQuiz()" class="px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg">Đồng ý</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Data derived from the PDF content
+        const quizData = [
+            {
+                id: 1,
+                question: "Cho hàm số $y=f(x)=x^{4}-2x^{2}+2$",
+                image: null,
+                statements: [
+                    { text: "a) Tập xác định của hàm số là $D=[0;+\\infty)$.", correct: false, explain: "Hàm số đa thức có tập xác định là $D=\\mathbb{R}$." },
+                    { text: "b) Hàm số đồng biến trên khoảng (-2;0).", correct: false, explain: "Đạo hàm $y' = 4x^3-4x$. $y'=0 \\Leftrightarrow x=0, x=\\pm1$. Hàm số nghịch biến trên $(-1;0)$ nên không thể đồng biến trên cả khoảng $(-2;0)$." },
+                    { text: "c) Hàm số đồng biến trên $(-\\frac{1}{2};+\\infty)$", correct: false, explain: "Khoảng này chứa khoảng $(0;1)$ mà trên đó hàm số nghịch biến." },
+                    { text: "d) Hàm số nghịch biến trên các khoảng (-\\infty;-1) và (0;1)", correct: true, explain: "Xét dấu $y'$, ta thấy $y' < 0$ trên các khoảng $(-\\infty;-1)$ và $(0;1)$." }
+                ],
+                solution: "Đạo hàm $y' = 4x^3 - 4x$. Cho $y' = 0 \\Leftrightarrow x = 0 \\vee x = \\pm 1$.<br>Lập bảng biến thiên, ta thấy hàm số nghịch biến trên $(-\\infty; -1)$ và $(0; 1)$; đồng biến trên $(-1; 0)$ và $(1; +\\infty)$."
+            },
+            {
+                id: 2,
+                question: "Cho hàm số $y=\\frac{x-1}{x+2}$",
+                image: null,
+                statements: [
+                    { text: "a) Tập xác định của hàm số là $D=\\mathbb{R}$", correct: false, explain: "Điều kiện xác định: $x+2 \\neq 0 \\Leftrightarrow x \\neq -2$. Vậy $D=\\mathbb{R}\\setminus\\{-2\\}$." },
+                    { text: "b) Hàm số nghịch biến trên $\\mathbb{R}\\setminus\\{-2\\}$.", correct: false, explain: "Đạo hàm $y' = \\frac{1\\cdot 2 - (-1)\\cdot 1}{(x+2)^2} = \\frac{3}{(x+2)^2} > 0 \\forall x \\neq -2$. Do đó hàm số đồng biến." },
+                    { text: "c) Hàm số đồng biến trên $\\mathbb{R}\\setminus\\{-2\\}$.", correct: false, explain: "Cách viết đồng biến trên $\\mathbb{R}\\setminus\\{-2\\}$ (hay hợp của 2 khoảng) là sai quy ước toán học, phải xét trên từng khoảng." },
+                    { text: "d) Hàm số đồng biến trên các khoảng (-\\infty;-2) và (-2;+\\infty)$.", correct: true, explain: "Vì $y' > 0 \\forall x \\neq -2$ nên hàm số đồng biến trên các khoảng xác định." }
+                ],
+                solution: "Tập xác định: $D = \\mathbb{R}\\setminus\\{-2\\}$.<br>Đạo hàm $y' = \\frac{3}{(x+2)^2} > 0, \\forall x \\in D$.<br>Vậy hàm số đồng biến trên từng khoảng $(-\\infty; -2)$ và $(-2; +\\infty)$."
+            },
+            {
+                id: 3,
+                question: "Cho hàm số $y=f(x)$ có đồ thị như hình vẽ",
+                image: "3.png",
+                statements: [
+                    { text: "a) Hàm số $y=f(x)$ đồng biến trên khoảng (0;2)", correct: true, explain: "Từ đồ thị, trên khoảng $x \\in (0;2)$ đồ thị đi lên nên hàm số đồng biến." },
+                    { text: "b) Hàm số $y=f(x)$ nghịch biến trên mỗi khoảng (-\\infty;0),(2;+\\infty)", correct: true, explain: "Trên các khoảng $x < 0$ và $x > 2$, đồ thị đi xuống nên hàm số nghịch biến." },
+                    { text: "c) Với mọi $x\\in(0;2)$ thì hàm số $y=f(x)$ luôn nhận giá trị dương", correct: false, explain: "Tại $x=0, y=-2 < 0$. Đồ thị phần đầu khoảng $(0;2)$ nằm dưới trục hoành nên nhận giá trị âm." },
+                    { text: "d) Hàm số $y=f(-x)$ nghịch biến trên khoảng (-2;0)", correct: true, explain: "Xét hàm số $g(x)=f(-x) \\Rightarrow g'(x) = -f'(-x)$. Khi $x \\in (-2;0) \\Rightarrow -x \\in (0;2)$. Trên $(0;2)$, $f(x)$ đồng biến nên $f'(-x) > 0$. Suy ra $g'(x) < 0$ nên $y=f(-x)$ nghịch biến." }
+                ],
+                solution: "Dựa vào hướng đi lên/xuống của đồ thị, ta nhận thấy: Hàm số đồng biến trên $(0; 2)$ và nghịch biến trên $(-\\infty; 0)$ và $(2; +\\infty)$."
+            },
+            {
+                id: 4,
+                question: "Cho hàm số $y=\\frac{x^{2}+x-1}{x-1}$",
+                image: null,
+                statements: [
+                    { text: "a) Tập xác định của hàm số là $D=\\mathbb{R}\\setminus\\{1\\}$", correct: true, explain: "Mẫu số $x-1 \\neq 0 \\Leftrightarrow x \\neq 1$." },
+                    { text: "b) Phương trình $y'=0$ có hai nghiệm nguyên", correct: true, explain: "Đạo hàm $y' = \\frac{(2x+1)(x-1) - (x^2+x-1)\\cdot 1}{(x-1)^2} = \\frac{x^2-2x}{(x-1)^2}$. $y'=0 \\Leftrightarrow x=0, x=2$ (cả hai đều nguyên)." },
+                    { text: "c) Hàm số đồng biến trên mỗi khoảng (0;1) và $(2;+\\infty)$", correct: false, explain: "Hàm số nghịch biến trên $(0;1)$ vì $y' < 0$." },
+                    { text: "d) Hàm số nghịch biến trên mỗi khoảng (0;1) và (1;2).", correct: true, explain: "$y' < 0 \\Leftrightarrow x^2-2x < 0 \\Leftrightarrow 0 < x < 2$ và $x \\neq 1$. Suy ra nghịch biến trên $(0;1)$ và $(1;2)$." }
+                ],
+                solution: "TXĐ: $D = \\mathbb{R}\\setminus\\{1\\}$.<br>Đạo hàm $y' = \\frac{x^2-2x}{(x-1)^2}$. Phương trình $y'=0 \\Leftrightarrow x=0$ hoặc $x=2$.<br>Lập bảng xét dấu, ta có hàm số đồng biến trên $(-\\infty; 0)$ và $(2; +\\infty)$; nghịch biến trên $(0; 1)$ và $(1; 2)$."
+            },
+            {
+                id: 5,
+                question: "Cho hàm số $y=\\frac{x+3}{x-1}$",
+                image: null,
+                statements: [
+                    { text: "a) Tập xác định của hàm số là $D=\\mathbb{R}\\setminus\\{1\\}$", correct: true, explain: "Mẫu số khác 0 tức $x-1 \\neq 0 \\Leftrightarrow x \\neq 1$." },
+                    { text: "b) Hàm số đã cho đồng biến trên $\\mathbb{R}\\setminus\\{1\\}$.", correct: false, explain: "Đạo hàm $y' = \\frac{1\\cdot(-1) - 1\\cdot 3}{(x-1)^2} = \\frac{-4}{(x-1)^2} < 0$. Do đó hàm số nghịch biến." },
+                    { text: "c) Đạo hàm của hàm số luôn nhỏ hơn 0 với mọi $x\\neq 1$.", correct: true, explain: "Ta tính được $y' = \\frac{-4}{(x-1)^2} < 0, \\forall x \\neq 1$." },
+                    { text: "d) Hàm số đã cho không có cực trị.", correct: true, explain: "Vì đạo hàm luôn mang một dấu (âm) trên các khoảng xác định, nên hàm số không có cực trị." }
+                ],
+                solution: "Tập xác định $D = \\mathbb{R}\\setminus\\{1\\}$. Đạo hàm $y' = \\frac{-4}{(x-1)^2} < 0 \\forall x \\neq 1$. Do đó hàm số nghịch biến trên từng khoảng $(-\\infty; 1)$ và $(1; +\\infty)$, không có cực trị."
+            },
+            {
+                id: 6,
+                question: "Cho hàm số $y=\\sqrt{x^{2}+1}$",
+                image: null,
+                statements: [
+                    { text: "a) Hàm số đạt cực đại tại $x=0$.", correct: false, explain: "Qua $x=0$, $y'$ đổi dấu từ âm sang dương nên đây là cực tiểu, không phải cực đại." },
+                    { text: "b) Hàm số không có cực trị.", correct: false, explain: "Hàm số có một điểm cực tiểu tại $x=0$." },
+                    { text: "c) Hàm số đạt cực tiểu tại $x=0$.", correct: true, explain: "Đạo hàm $y' = \\frac{2x}{2\\sqrt{x^2+1}} = \\frac{x}{\\sqrt{x^2+1}}$. $y'=0 \\Leftrightarrow x=0$. $y'$ đổi dấu từ - sang + qua 0." },
+                    { text: "d) Hàm số có hai điểm cực trị.", correct: false, explain: "Hàm số chỉ có duy nhất 1 điểm cực trị." }
+                ],
+                solution: "Tập xác định: $D = \\mathbb{R}$.<br>Đạo hàm $y' = \\frac{x}{\\sqrt{x^2+1}}$. $y'=0 \\Leftrightarrow x=0$.<br>Lập bảng xét dấu $y'$, ta thấy $y'$ đổi dấu từ âm sang dương khi đi qua điểm $x=0$. Do đó hàm số đạt cực tiểu tại $x=0$."
+            },
+            {
+                id: 7,
+                question: "Cho hàm số $y=-\\frac{1}{2}x^{4}+x^{2}+\\frac{1}{2}$",
+                image: null,
+                statements: [
+                    { text: "a) Hàm số đạt cực tiểu tại $x=0$, giá trị cực tiểu của hàm số là $y(0)=0$.", correct: false, explain: "Tại $x=0$, hàm số đạt cực tiểu nhưng giá trị cực tiểu $y(0) = \\frac{1}{2}$, không phải bằng 0." },
+                    { text: "b) Hàm số đạt cực tiểu tại các điểm $x=\\pm 1$, giá trị cực tiểu của hàm số là $y(\\pm 1)=1$.", correct: false, explain: "Tại $x=\\pm 1$, hàm số đạt cực đại chứ không phải cực tiểu." },
+                    { text: "c) Hàm số đạt cực đại tại các điểm $x=\\pm 1$, giá trị cực đại của hàm số là $y(\\pm 1)=\\frac{1}{2}$", correct: false, explain: "Giá trị cực đại $y(\\pm 1) = -\\frac{1}{2}(\\pm 1)^4 + (\\pm 1)^2 + \\frac{1}{2} = 1$. Đáp án ghi bằng $\\frac{1}{2}$ là sai." },
+                    { text: "d) Hàm số đạt cực tiểu tại $x=0$, giá trị cực tiểu của hàm số là $y(0)=\\frac{1}{2}$", correct: true, explain: "$y' = -2x^3+2x = 0 \\Leftrightarrow x=0, x=\\pm 1$. Qua $x=0$, $y'$ đổi dấu từ - sang + (cực tiểu), $y(0) = \\frac{1}{2}$." }
+                ],
+                solution: "Đạo hàm $y' = -2x^3 + 2x = -2x(x^2 - 1)$. Cho $y' = 0 \\Leftrightarrow x = 0 \\vee x = \\pm 1$.<br>Lập bảng xét dấu ta có:<br>- Điểm cực tiểu $x = 0 \\Rightarrow y_{CT} = \\frac{1}{2}$<br>- Các điểm cực đại $x = \\pm 1 \\Rightarrow y_{CĐ} = 1$."
+            },
+            {
+                id: 8,
+                question: "Cho hàm số $y=f(x)$ có đạo hàm liên tục trên $\\mathbb{R}$ và hàm số $y=f(x)$ có đồ thị như hình vẽ dưới đây.",
+                image: "8.png",
+                statements: [
+                    { text: "a) Hàm số $y=f(x)$ đạt cực đại tại điểm $x=-1$ và giá trị cực đại là $y_{CD}=4$", correct: true, explain: "Nhìn vào đồ thị, đỉnh lồi lên tương ứng với hoành độ $x=-1$ và tung độ $y=4$." },
+                    { text: "b) Hàm số $y=f(x)$ đạt cực tiểu tại điểm $x=1$ và giá trị cực tiểu là $y_{CT}=0$", correct: true, explain: "Nhìn vào đồ thị, điểm lõm xuống thấp nhất trong khoảng lân cận là tại hoành độ $x=1$, tung độ $y=0$." },
+                    { text: "c) Hàm số $y=f(x)$ đạt cực tiểu tại điểm $x=-2$.", correct: false, explain: "Tại $x=-2$, đồ thị cắt trục hoành và đang có xu hướng đi lên, không phải là điểm cực trị." },
+                    { text: "d) Hàm số $y=f(x)$ đạt cực đại tại điểm $x=-2$.", correct: false, explain: "Như đã phân tích ở trên, $x=-2$ không phải là điểm cực trị." }
+                ],
+                solution: "Quan sát đồ thị hàm số $y=f(x)$, ta dễ dàng xác định được các điểm cực trị: Điểm cực đại của hàm số là $(-1; 4)$ và điểm cực tiểu là $(1; 0)$."
+            },
+            {
+                id: 9,
+                question: "Cho hàm số $y=f(x)$ có bảng biến thiên như hình vẽ",
+                image: "9.png",
+                statements: [
+                    { text: "a) Giá trị cực tiểu của hàm số bằng -1.", correct: true, explain: "Tại $x=-2$, $y'$ đổi dấu từ - sang +, hàm số đạt cực tiểu với giá trị $y=-1$." },
+                    { text: "b) Hàm số đạt cực tiểu tại $x=-2$.", correct: true, explain: "Đúng theo bảng biến thiên, đạo hàm đổi dấu từ âm sang dương khi qua $x=-2$." },
+                    { text: "c) Giá trị cực đại của hàm số bằng 2.", correct: true, explain: "Tại $x=1$, $y'$ đổi dấu từ + sang -, hàm số đạt cực đại với giá trị $y=2$." },
+                    { text: "d) Hàm số đạt cực đại tại $x=0$ và $x=1$.", correct: false, explain: "Tại $x=0$, hàm số và đạo hàm đều không xác định (ký hiệu $||$), nên không đạt cực đại tại $x=0$." }
+                ],
+                solution: "Dựa vào bảng biến thiên, ta thấy:<br>- Đạo hàm $y'$ đổi dấu từ âm sang dương khi đi qua $x = -2$, nên hàm số đạt cực tiểu tại $x = -2$ với giá trị cực tiểu $y = -1$.<br>- Đạo hàm $y'$ đổi dấu từ dương sang âm khi đi qua $x = 1$, nên hàm số đạt cực đại tại $x = 1$ với giá trị cực đại $y = 2$.<br>- Tại $x=0$ hàm số không xác định."
+            },
+            {
+                id: 10,
+                question: "Xét một chất điểm chuyển động dọc theo trục Ox. Toạ độ của chất điểm tại thời điểm $t$ được xác định bởi hàm số $x(t)=t^{3}-6t^{2}+9t$ với $t\\ge0$. Khi đó $x'(t)$ là vận tốc của chất điểm tại thời điểm $t$, kí hiệu $v(t)$; $v'(t)$ là gia tốc chuyển động của chất điểm tại thời điểm $t$, kí hiệu $a(t)$.",
+                image: null,
+                statements: [
+                    { text: "a) Phương trình hàm vận tốc là $v(t)=3t^{2}-6t+9$.", correct: false, explain: "Tính đạo hàm: $v(t) = x'(t) = 3t^2 - 12t + 9$. Hệ số của $t$ là $-12$ chứ không phải $-6$." },
+                    { text: "b) Phương trình hàm gia tốc là $a(t)=6t-12$", correct: true, explain: "Đạo hàm bậc hai: $a(t) = v'(t) = (3t^2-12t+9)' = 6t-12$." },
+                    { text: "c) Vận tốc của chất điểm tăng khi $t\\in(0;1)\\cup(3;+\\infty)$.", correct: false, explain: "Vận tốc tăng khi $a(t) > 0 \\Leftrightarrow 6t-12 > 0 \\Leftrightarrow t > 2$. Tức là trên khoảng $(2;+\\infty)$." },
+                    { text: "d) Vận tốc của chất điểm giảm khi $t\\in(1;3)$", correct: false, explain: "Vận tốc giảm khi $a(t) < 0 \\Leftrightarrow 6t-12 < 0 \\Leftrightarrow t < 2$. Kết hợp điều kiện $t \\ge 0$, ta được khoảng $[0;2)$." }
+                ],
+                solution: "Ta có:<br>- Hàm vận tốc: $v(t) = x'(t) = 3t^2 - 12t + 9$<br>- Hàm gia tốc: $a(t) = v'(t) = 6t - 12$<br>- Vận tốc tăng khi gia tốc dương: $a(t) > 0 \\Leftrightarrow 6t - 12 > 0 \\Leftrightarrow t > 2$.<br>- Vận tốc giảm khi gia tốc âm: $a(t) < 0 \\Leftrightarrow t < 2$. (Vì $t \\ge 0$ nên $t \\in [0;2)$)."
+            }
+        ];
+
+        // Timer variables
+        let totalTime = 90 * 60; // 90 minutes in seconds
+        let timerInterval;
+        let isSubmitted = false;
+
+        // Initialize the app
+        function initQuiz() {
+            const container = document.getElementById('quizContainer');
+            
+            quizData.forEach((q, index) => {
+                // Card for each question
+                const card = document.createElement('div');
+                card.className = "bg-white p-6 md:p-8 rounded-xl shadow-sm border border-gray-200";
+                
+                // Question Header
+                let html = `
+                    <div class="mb-4">
+                        <h3 class="text-xl font-bold text-gray-800 mb-2">Câu ${index + 1}:</h3>
+                        <p class="text-lg">${q.question}</p>
+                    </div>
+                `;
+
+                // Handle Image
+                if (q.image) {
+                    html += `
+                        <div class="my-4 flex justify-center">
+                            <img src="${q.image}" alt="Hình ảnh câu ${index + 1}" class="max-w-full h-auto rounded border shadow-sm" onerror="this.onerror=null; this.src='https://via.placeholder.com/500x300?text=H%C3%ACnh+%E1%BA%A3nh+${q.image}+(Ch%C6%B0a+t%E1%BA%A3i+file)'; this.className='max-w-full h-auto rounded border border-dashed border-gray-400 p-4';">
+                        </div>
+                    `;
+                }
+
+                // Statements Grid / Table
+                html += `
+                    <div class="mt-6 border rounded-lg overflow-hidden border-gray-200">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-gray-100 text-gray-700">
+                                    <th class="p-4 w-3/4 font-semibold border-b">Phát biểu</th>
+                                    <th class="p-4 text-center font-semibold border-b border-l w-1/8">Đúng</th>
+                                    <th class="p-4 text-center font-semibold border-b border-l w-1/8">Sai</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                `;
+
+                q.statements.forEach((stmt, sIndex) => {
+                    const groupName = `q${q.id}_s${sIndex}`;
+                    html += `
+                        <tr class="stmt-row border-b last:border-b-0" id="row_${groupName}">
+                            <td class="p-4 border-r">
+                                ${stmt.text}
+                                <div id="explain_${groupName}" class="hidden mt-3 text-sm text-blue-700 bg-blue-50 p-3 rounded border border-blue-100">
+                                    <span class="font-bold">Giải thích:</span> ${stmt.explain}
+                                </div>
+                            </td>
+                            <td class="p-4 border-r text-center align-middle hover:bg-gray-50 cursor-pointer" onclick="document.getElementById('true_${groupName}').click()">
+                                <input type="radio" id="true_${groupName}" name="${groupName}" value="true" class="accent-blue-600">
+                            </td>
+                            <td class="p-4 text-center align-middle hover:bg-gray-50 cursor-pointer" onclick="document.getElementById('false_${groupName}').click()">
+                                <input type="radio" id="false_${groupName}" name="${groupName}" value="false" class="accent-blue-600">
+                            </td>
+                        </tr>
+                    `;
+                });
+
+                html += `
+                            </tbody>
+                        </table>
+                    </div>
+                `;
+
+                // Score per question indicator (Hidden initially)
+                html += `
+                    <div id="score_q${q.id}" class="hidden mt-4 text-right font-bold text-lg text-blue-600">
+                        Điểm: <span id="val_q${q.id}">0</span> / 1.0
+                    </div>
+                `;
+
+                // Main solution block (Hidden initially)
+                html += `
+                    <div id="solution_q${q.id}" class="hidden mt-6 bg-green-50 p-5 rounded-lg border border-green-200 text-gray-800">
+                        <h4 class="font-bold text-green-700 mb-2 flex items-center">
+                            <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                            Lời giải chi tiết:
+                        </h4>
+                        <div>${q.solution}</div>
+                    </div>
+                `;
+
+                card.innerHTML = html;
+                container.appendChild(card);
+            });
+
+            // Yêu cầu MathJax render lại các công thức toán học vừa được tạo động
+            if (window.MathJax) {
+                MathJax.typesetPromise();
+            }
+
+            // Start timer
+            timerInterval = setInterval(updateTimer, 1000);
+            updateTimer(); // Initial call
+        }
+
+        function updateTimer() {
+            if (isSubmitted) return;
+            
+            if (totalTime <= 0) {
+                clearInterval(timerInterval);
+                document.getElementById('timerDisplay').innerText = "00:00";
+                document.getElementById('timerDisplay').classList.add('text-red-600');
+                alert('Hết giờ làm bài. Hệ thống sẽ tự động nộp bài.');
+                submitQuiz();
+                return;
+            }
+
+            const minutes = Math.floor(totalTime / 60);
+            const seconds = totalTime % 60;
+            
+            document.getElementById('timerDisplay').innerText = 
+                String(minutes).padStart(2, '0') + ':' + String(seconds).padStart(2, '0');
+            
+            // Turn red if less than 5 minutes
+            if (totalTime < 300) {
+                document.getElementById('timerDisplay').classList.remove('text-blue-800');
+                document.getElementById('timerDisplay').classList.add('text-red-600', 'animate-pulse');
+            }
+
+            totalTime--;
+        }
+
+        function promptSubmit() {
+            if (isSubmitted) return;
+
+            // Check if all questions are answered
+            let totalStatements = quizData.length * 4;
+            let answered = 0;
+
+            quizData.forEach(q => {
+                q.statements.forEach((stmt, sIndex) => {
+                    if (document.querySelector(`input[name="q${q.id}_s${sIndex}"]:checked`)) {
+                        answered++;
+                    }
+                });
+            });
+
+            const modalMsg = document.getElementById('modalMsg');
+            if (answered < totalStatements) {
+                modalMsg.innerHTML = `<span class="text-red-600 font-bold">Cảnh báo:</span> Bạn chỉ mới hoàn thành ${answered}/${totalStatements} ý. Phần chưa làm sẽ bị điểm 0. Bạn có chắc chắn muốn nộp bài?`;
+            } else {
+                modalMsg.innerText = "Bạn đã hoàn thành tất cả các câu hỏi. Bạn có chắc chắn muốn nộp bài và kết thúc không?";
+            }
+
+            document.getElementById('confirmModal').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('confirmModal').classList.add('hidden');
+        }
+
+        function submitQuiz() {
+            if (isSubmitted) return;
+            isSubmitted = true;
+            clearInterval(timerInterval);
+            closeModal();
+
+            // Disable all inputs and calculate score
+            let totalScore = 0;
+            
+            quizData.forEach(q => {
+                let correctCount = 0;
+                
+                q.statements.forEach((stmt, sIndex) => {
+                    const groupName = `q${q.id}_s${sIndex}`;
+                    const row = document.getElementById(`row_${groupName}`);
+                    const selected = document.querySelector(`input[name="${groupName}"]:checked`);
+                    
+                    // Disable radios
+                    document.getElementById(`true_${groupName}`).disabled = true;
+                    document.getElementById(`false_${groupName}`).disabled = true;
+                    
+                    // Show correct/incorrect indicator
+                    let isUserCorrect = false;
+                    if (selected) {
+                        const userAns = selected.value === 'true';
+                        if (userAns === stmt.correct) {
+                            isUserCorrect = true;
+                            correctCount++;
+                            row.classList.add('correct-bg');
+                        } else {
+                            row.classList.add('incorrect-bg');
+                        }
+                    } else {
+                        // Unanswered = wrong
+                        row.classList.add('incorrect-bg');
+                    }
+
+                    // Reveal explanations
+                    const explainDiv = document.getElementById(`explain_${groupName}`);
+                    explainDiv.classList.remove('hidden');
+                    
+                    // Prepend indicator to text
+                    const indicator = isUserCorrect ? 
+                        '<span class="inline-block px-2 py-1 mr-2 bg-green-600 text-white text-xs font-bold rounded">ĐÚNG</span>' : 
+                        `<span class="inline-block px-2 py-1 mr-2 bg-red-600 text-white text-xs font-bold rounded">SAI (Đáp án: ${stmt.correct ? 'Đúng' : 'Sai'})</span>`;
+                    
+                    explainDiv.innerHTML = indicator + explainDiv.innerHTML;
+                });
+
+                // Calculate points for this question
+                let qScore = 0;
+                if (correctCount === 1) qScore = 0.1;
+                else if (correctCount === 2) qScore = 0.25;
+                else if (correctCount === 3) qScore = 0.5;
+                else if (correctCount === 4) qScore = 1.0;
+
+                totalScore += qScore;
+
+                // Update UI for question
+                document.getElementById(`val_q${q.id}`).innerText = qScore;
+                document.getElementById(`score_q${q.id}`).classList.remove('hidden');
+                document.getElementById(`solution_q${q.id}`).classList.remove('hidden');
+            });
+
+            // Show final result
+            document.getElementById('finalScore').innerText = totalScore.toFixed(2);
+            document.getElementById('resultSummary').classList.remove('hidden');
+            
+            // Hide buttons
+            document.getElementById('btnSubmitTop').style.display = 'none';
+            document.getElementById('footerAction').style.display = 'none';
+
+            // Scroll to top
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+
+            // Re-render math formulas inside newly visible blocks
+            if (window.MathJax) {
+                MathJax.typesetPromise();
+            }
+        }
+
+        // Initialize on load
+        window.onload = initQuiz;
+    </script>
+</body>
+</html>
